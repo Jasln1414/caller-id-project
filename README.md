@@ -1,30 +1,92 @@
-# Caller ID – Customer Identification System
+# Caller ID – Customer Identification & Sales History System
 
 ## 1. Project Overview
 
-The Caller ID Customer Identification System is a web-based application designed to identify customers using their phone numbers.
+The Caller ID Customer Identification System is a web-based application designed to help sales employees identify customers and understand their previous interactions.
 
-The system receives incoming WhatsApp messages through the Meta WhatsApp Cloud API, extracts the sender's phone number, and checks whether the customer exists in the PostgreSQL database.
+The system uses customer phone numbers to search for records in a PostgreSQL database.
 
-If the customer already exists, the system displays the customer's profile.
+When an existing customer contacts the sales team, the system should display the customer's profile, location, acquisition pipeline, and previous call history.
 
-If the customer is new, the system allows the user to register the customer and save their information in the database.
+If the phone number is not found, the system identifies the caller as a NEW CUSTOMER and allows the employee to register them.
 
-The React dashboard displays incoming WhatsApp messages and customer information.
+The project also includes WhatsApp integration through the Meta WhatsApp Cloud API.
 
 ### Main Objectives
 
 - Identify existing customers using their phone numbers.
-- Detect new customers automatically.
+- Detect new customers.
 - Retrieve customer information from PostgreSQL.
 - Register new customers.
+- Display customer location and acquisition pipeline.
+- Maintain incoming and outgoing call history.
+- Track which employee handled each call.
+- Display customer information through a dashboard.
 - Receive WhatsApp messages using Meta Webhooks.
-- Display customer information in a React dashboard.
-- Provide a manual phone number identification feature.
+- Implement an automatic incoming-call popup.
+- Integrate with an actual phone/VoIP system.
 
 ---
 
-## 2. Technologies Used
+## 2. Interview Task Requirements
+
+The interviewer described a sales customer identification system.
+
+When a customer calls the sales team, the employee should immediately understand who is calling and their previous history.
+
+### Existing Customer Information
+
+The system should display:
+
+- Customer ID
+- Customer name
+- Phone number
+- Email
+- Location
+- Father's name
+- Mother's name
+- Acquisition pipeline
+- Total incoming calls
+- Total outgoing calls
+- Employee who handled each call
+- Call date and duration
+- Previous conversation notes
+
+### New Customer
+
+If the phone number does not exist in PostgreSQL:
+
+- Display NEW CUSTOMER.
+- Allow the employee to register the customer.
+- Save the information in the database.
+
+### Acquisition Pipelines
+
+The system should support four pipelines:
+
+1. Webinar Pipeline
+2. Seminar Pipeline
+3. Meta Ads Pipeline
+4. College Admissions Pipeline
+
+The acquisition pipeline represents the original source through which the customer came to the organization.
+
+### Automatic Incoming Call Popup
+
+When a customer calls:
+
+1. Receive the incoming call event.
+2. Extract the caller's phone number.
+3. Search the customer database.
+4. Identify whether the customer is new or existing.
+5. Retrieve the customer's information and call history.
+6. Display the information automatically on the sales employee's screen.
+
+The target is to display the information within approximately one second.
+
+---
+
+## 3. Technologies Used
 
 ### Frontend
 
@@ -52,34 +114,62 @@ The React dashboard displays incoming WhatsApp messages and customer information
 - Meta Webhooks
 - ngrok
 
+### Future Integration
+
+- Telephony API / VoIP provider
+- Real-time incoming call events
+- Optional AI customer conversation summaries
+
 ---
 
-## 3. Project Architecture
+## 4. Project Architecture
 
-The application contains three main components:
+The project contains three main components:
 
 1. React frontend – Displays the customer dashboard.
-2. FastAPI backend – Processes incoming messages and customer identification.
-3. PostgreSQL database – Stores customer information.
+2. FastAPI backend – Handles customer identification, registration, and call history.
+3. PostgreSQL database – Stores customer information and call records.
 
-### Application Workflow
+### Customer Identification Workflow
 
-**Incoming WhatsApp Message**
+Customer phone number
+↓
+FastAPI backend
+↓
+PostgreSQL customer lookup
+↓
+Existing customer OR New customer
+↓
+Retrieve customer details and call history
+↓
+Display information on React dashboard
+
+### WhatsApp Workflow
 
 1. A WhatsApp message arrives through Meta.
-2. Meta sends a webhook notification to the configured callback URL.
+2. Meta sends a webhook notification.
 3. ngrok forwards the notification to the local FastAPI backend.
 4. FastAPI extracts the sender's phone number and message.
-5. The backend searches PostgreSQL for the sender's phone number.
-6. If the customer exists, the backend retrieves the customer profile.
-7. If the customer does not exist, the backend identifies the sender as a new customer.
-8. FastAPI stores the latest message event in memory.
-9. React periodically requests the latest event from FastAPI.
-10. The dashboard displays the message and customer information.
+5. The backend searches PostgreSQL.
+6. The backend identifies an existing or new customer.
+7. The latest WhatsApp event is made available to React.
+8. React periodically checks for the latest event.
+9. The dashboard displays the WhatsApp information.
+
+### Future Real Phone Call Workflow
+
+1. A customer calls the sales team.
+2. A compatible phone/VoIP provider sends an incoming call event.
+3. The system extracts the caller's phone number.
+4. FastAPI searches PostgreSQL.
+5. Customer information and call history are retrieved.
+6. A real-time popup appears on the sales employee's screen.
+
+**Important:** The current manual phone search is a prototype. WhatsApp webhook integration does not independently detect ordinary cellular or VoIP calls.
 
 ---
 
-## 4. Project Folder Structure
+## 5. Project Folder Structure
 
 ```text
 caller_id_project/
@@ -88,6 +178,7 @@ caller_id_project/
 │
 ├── main.py
 ├── .env
+├── .gitignore
 │
 └── frontend/
     │
@@ -111,7 +202,8 @@ caller_id_project/
 |---|---|
 | main.py | FastAPI backend |
 | .env | Database and Meta credentials |
-| App.jsx | React dashboard and frontend logic |
+| .gitignore | Files excluded from Git |
+| App.jsx | React dashboard and application logic |
 | App.css | Dashboard styling |
 | main.jsx | React application entry point |
 | package.json | Frontend dependencies |
@@ -119,17 +211,15 @@ caller_id_project/
 
 ---
 
-## 5. Database Design
+## 6. Database Design
 
 Database name:
 
 `Mechien_task`
 
-Table name:
-
-`customers`
-
 ### Customers Table
+
+The existing customers table contains:
 
 | Column | Data Type | Description |
 |---|---|---|
@@ -139,9 +229,9 @@ Table name:
 | email | VARCHAR(150) | Customer email |
 | created_at | TIMESTAMP | Registration date |
 | location | VARCHAR(150) | Customer location |
-| lead_source | VARCHAR(100) | Customer source |
+| lead_source | VARCHAR(100) | Acquisition pipeline/source |
 
-### SQL Table Creation
+### Existing SQL Table Creation
 
 ```sql
 CREATE TABLE IF NOT EXISTS customers (
@@ -159,44 +249,36 @@ ALTER TABLE customers
 ADD COLUMN IF NOT EXISTS lead_source VARCHAR(100);
 ```
 
-### Sample Customer Data
+### Call History Table
+
+The call_history table has been created successfully.
 
 ```sql
-INSERT INTO customers
-(name, phone_number, email, location, lead_source)
-VALUES
-(
-    'John Smith',
-    '+14075550101',
-    'john@example.com',
-    'Florida',
-    'Website'
+CREATE TABLE IF NOT EXISTS call_history (
+    call_id SERIAL PRIMARY KEY,
+    customer_id INTEGER REFERENCES customers(customer_id),
+    phone_number VARCHAR(20) NOT NULL,
+    call_type VARCHAR(20) NOT NULL
+        CHECK (call_type IN ('incoming', 'outgoing')),
+    employee_name VARCHAR(100),
+    call_time TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    duration_seconds INTEGER DEFAULT 0,
+    notes TEXT
 );
 ```
 
-### Retrieve Customer Information
+### Pending Database Improvements
 
-```sql
-SELECT *
-FROM customers;
-```
+The following customer fields still need to be added:
 
-### Search Customer by Phone Number
+- father_name
+- mother_name
 
-```sql
-SELECT *
-FROM customers
-WHERE regexp_replace(
-    phone_number,
-    '[^0-9]',
-    '',
-    'g'
-) = '14075550101';
-```
+The call history implementation should also provide accurate total incoming and outgoing call counts.
 
 ---
 
-## 6. Backend Setup
+## 7. Backend Setup
 
 ### Step 1: Open the Project
 
@@ -232,15 +314,15 @@ WHATSAPP_BUSINESS_ACCOUNT_ID=your_business_account_id
 WHATSAPP_VERIFY_TOKEN=your_webhook_verify_token
 ```
 
-**Security:** Never publish your actual database password, Meta access token, or other private credentials. Do not upload `.env` to GitHub.
+Never upload actual credentials to GitHub.
 
-### Step 5: Start the Backend
+### Step 5: Start Backend
 
 ```cmd
 uvicorn main:app --reload --host 127.0.0.1 --port 8001
 ```
 
-Backend URL:
+Backend:
 
 http://127.0.0.1:8001
 
@@ -250,7 +332,7 @@ http://127.0.0.1:8001/docs
 
 ---
 
-## 7. Frontend Setup
+## 8. Frontend Setup
 
 Open a second terminal.
 
@@ -272,108 +354,106 @@ npm install
 npm run dev
 ```
 
-Frontend URL:
+Frontend:
 
 http://localhost:5173
 
 ### Backend API Configuration
 
-In `App.jsx`:
+In App.jsx:
 
 ```javascript
 const API_URL = "http://127.0.0.1:8001";
 ```
 
-The React frontend communicates with the FastAPI backend using Axios.
-
-The dashboard periodically requests the latest WhatsApp event using:
-
-```javascript
-axios.get(
-    `${API_URL}/latest-whatsapp-event`
-);
-```
-
-The current frontend polling interval is three seconds.
+The frontend communicates with FastAPI using Axios.
 
 ---
 
-## 8. API Endpoints
+## 9. Backend API Endpoints
 
-The FastAPI backend provides the following endpoints.
+### GET /
 
-### 1. GET /
+Checks whether the backend is running.
 
-Checks whether the backend application is running.
+### POST /incoming-call
 
-### 2. POST /incoming-call
+Accepts a phone number and searches for the customer.
 
-Accepts a phone number and searches for the corresponding customer in PostgreSQL.
+For an existing customer, the current implementation returns:
 
-Purpose:
-- Identify existing customers.
-- Return customer information.
-- Report when a customer is not found.
+- Customer information
+- Customer ID
+- Name
+- Phone number
+- Email
+- Location
+- Lead source
+- Available recent call history
 
-### 3. POST /register-customer
+For a new customer, it returns a new-customer status.
 
-Registers a new customer in PostgreSQL.
+### POST /register-customer
 
-Customer information includes:
+Registers a new customer.
+
+Current registration fields:
+
 - Name
 - Phone number
 - Email
 - Location
 - Lead source
 
-### 4. POST /send-whatsapp-test
+Father's name and mother's name are pending additions.
 
-Sends a WhatsApp test message using the Meta WhatsApp Cloud API.
+### POST /record-call
 
-### 5. GET /webhook
+Records an incoming or outgoing call.
 
-Used by Meta to verify the webhook callback URL and verification token.
+Current call information includes:
 
-### 6. POST /webhook
+- Phone number
+- Call type
+- Employee name
+- Duration
+- Notes
+- Customer ID, when available
 
-Receives incoming WhatsApp webhook notifications.
+### GET /customer-call-history/{customer_id}
+
+Retrieves the customer's available call history.
+
+The current implementation retrieves the latest 20 records. A separate total count for all historical calls is still required.
+
+### POST /send-whatsapp-test
+
+Sends a WhatsApp test message through Meta's Cloud API.
+
+### POST /webhook
+
+Receives WhatsApp webhook notifications.
 
 Main responsibilities:
-- Extract sender phone number.
-- Extract message type and text.
-- Search PostgreSQL.
-- Identify existing or new customers.
-- Store the latest event for the React dashboard.
 
-### 7. GET /latest-whatsapp-event
+- Extract sender phone number.
+- Extract message information.
+- Identify existing or new customers.
+- Make the latest event available to the frontend.
+
+### GET /latest-whatsapp-event
 
 Returns the latest WhatsApp event received by the backend.
 
-Example response:
+The current implementation uses in-memory event storage.
 
-```json
-{
-  "event": {
-    "phone_number": "16315551181",
-    "message": "Hello",
-    "message_type": "text",
-    "status": "existing_customer",
-    "customer": {
-      "customer_id": 13,
-      "name": "Jaseela Noushad",
-      "phone_number": "16315551181"
-    }
-  }
-}
-```
-
-The actual response includes the available customer fields.
+**Note:** Verify the GET webhook verification endpoint against the actual backend before claiming Meta webhook verification is fully implemented.
 
 ---
 
-## 9. WhatsApp Integration
+## 10. WhatsApp Integration
 
-The application uses the Meta WhatsApp Cloud API and Webhooks.
+The application uses Meta WhatsApp Cloud API and Webhooks.
 
 ### Webhook Configuration
 
@@ -389,210 +469,303 @@ Verify token:
 YOUR_CONFIGURED_VERIFY_TOKEN
 ```
 
-Webhook field:
+Webhook subscription field:
 
 ```text
 messages
 ```
 
-The callback URL must point to the currently running ngrok tunnel.
-
 ### ngrok Setup
 
 The backend runs locally on port 8001.
 
-The ngrok tunnel forwards external webhook requests to the local backend.
-
-Example:
+Start ngrok:
 
 ```cmd
 ngrok http 8001
 ```
 
-Use the HTTPS forwarding address generated by ngrok in the Meta webhook configuration.
+Use the HTTPS forwarding address in Meta's webhook configuration.
 
-Keep ngrok and FastAPI running during testing.
-
----
-
-## 10. Testing the Application
-
-### Test 1: Existing Customer
-
-Use a customer already stored in PostgreSQL.
-
-Example phone number:
-
-```text
-14075550101
-```
-
-Expected behavior:
-
-- Backend receives the phone number.
-- PostgreSQL finds the customer.
-- Customer profile is returned.
-- Dashboard displays the customer details.
-
-### Test 2: New Customer
-
-Use an unregistered phone number.
-
-Example:
-
-```text
-19995550199
-```
-
-Expected behavior:
-
-- Backend receives the phone number.
-- PostgreSQL does not find a matching customer.
-- System identifies the sender as a new customer.
-- Dashboard provides the registration option.
-
-### Test 3: Register New Customer
-
-Enter the customer's information in the registration form.
-
-Expected behavior:
-
-- Customer information is submitted to FastAPI.
-- Backend saves the customer in PostgreSQL.
-- The dashboard displays the registered customer profile.
-
-### Test 4: Identify Registered Customer Again
-
-Send another test message from the same sender number.
-
-Expected behavior:
-
-- Backend searches PostgreSQL again.
-- Customer is identified as an existing customer.
-- Previously registered customer information is displayed.
-
-### Test 5: Meta Webhook
-
-Send a sample notification using the Meta Developer Dashboard.
-
-Expected behavior:
-
-- Meta sends a webhook notification.
-- ngrok forwards it to FastAPI.
-- FastAPI processes the message.
-- The dashboard receives the latest event.
+Keep FastAPI and ngrok running during testing.
 
 ---
 
-## 11. Local Webhook Testing
+## 11. React Dashboard Features
 
-The following command simulates an incoming WhatsApp message from John Smith.
+The React dashboard includes:
 
-```cmd
-curl -X POST "http://127.0.0.1:8001/webhook" -H "Content-Type: application/json" -d "{\"object\":\"whatsapp_business_account\",\"entry\":[{\"id\":\"0\",\"changes\":[{\"field\":\"messages\",\"value\":{\"messages\":[{\"from\":\"14075550101\",\"type\":\"text\",\"text\":{\"body\":\"Hello, I need help\"}}]}}]}]}"
-```
+### Customer Identification
 
-Expected response:
+- Manual phone number entry.
+- Identify Customer button.
+- Existing customer profile.
+- New customer identification.
+- Registration modal.
 
-```json
-{
-  "success": true
-}
-```
+### Existing Customer Profile
 
-This tests the local webhook processing logic. It does not send a real WhatsApp message.
+Displays:
 
----
+- Customer ID
+- Name
+- Phone number
+- Email
+- Location
+- Acquisition pipeline
 
-## 12. React Dashboard Features
+### Call History
 
-The React dashboard contains two main sections.
+The current frontend implementation includes a call history display for available records.
 
-### Incoming Call Identification
+It shows:
 
-Users can manually enter a phone number and identify the customer.
+- Incoming or outgoing call.
+- Employee name.
+- Call date and time.
+- Duration.
+- Notes.
 
-Features:
-- Phone number input.
-- Identify Caller button.
-- Existing customer profile display.
-- New customer registration form.
+### New Customer Registration
 
-### WhatsApp Incoming Messages
+The registration form includes:
 
-Displays the latest incoming WhatsApp message.
+- Customer name
+- Phone number
+- Email
+- Location
+- Acquisition pipeline
 
-Information shown:
+### WhatsApp Section
+
+- Latest WhatsApp event.
 - Sender phone number.
 - Message content.
 - Message type.
-- Customer identification status.
-- Customer profile.
-- Registration option for new customers.
+- Customer identification.
 
 ---
 
-## 13. Current Project Testing Results
+## 12. Testing the Application
 
-The following scenarios have been successfully tested.
+### Test 1: Existing Customer
 
-| Test Scenario | Result |
+Enter a phone number already registered in PostgreSQL.
+
+Expected result:
+
+- Customer is found.
+- Existing customer status is returned.
+- Customer information appears on the dashboard.
+
+### Test 2: New Customer
+
+Enter a phone number not registered in PostgreSQL.
+
+Expected result:
+
+- Customer is not found.
+- NEW CUSTOMER status is returned.
+- Registration option appears.
+
+### Test 3: Customer Registration
+
+Register a new customer.
+
+Expected result:
+
+- FastAPI receives the customer information.
+- PostgreSQL saves the customer.
+- The frontend displays the registered profile.
+
+### Test 4: Record Call
+
+Use the `/record-call` endpoint.
+
+Expected result:
+
+- Incoming or outgoing call is stored.
+- Employee name is saved.
+- Duration and notes are stored.
+
+### Test 5: Customer Call History
+
+Use:
+
+```text
+GET /customer-call-history/{customer_id}
+```
+
+Expected result:
+
+- Available previous calls are returned.
+- Call information is displayed.
+
+### Test 6: WhatsApp Webhook
+
+Send a test WhatsApp webhook notification.
+
+Expected result:
+
+- FastAPI receives the event.
+- Sender number is extracted.
+- Customer is identified.
+- The latest event becomes available to React.
+
+---
+
+## 13. Current Development Status
+
+| Feature | Status |
 |---|---|
-| FastAPI backend startup | Successful |
-| React frontend startup | Successful |
-| PostgreSQL connection | Successful |
-| Manual customer identification | Tested |
-| Existing customer lookup | Successful |
-| New customer detection | Successful |
-| Customer registration | Successful |
-| Customer retrieval after registration | Successful |
-| Local webhook simulation | Successful |
-| Meta dashboard webhook test | Successful |
-| React dashboard event display | Successful |
-| Existing customer identification after registration | Successful |
-
-### Verified Test Customer
-
-| Field | Value |
-|---|---|
-| Customer ID | 13 |
-| Name | Jaseela Noushad |
-| Phone | 16315551181 |
-| Location | Madeira Beach |
-| Lead Source | WhatsApp |
-
----
-
-## 14. Important Limitations and Future Improvements
-
-The current implementation is a local development demonstration.
-
-The following improvements are recommended before production deployment:
-
-1. Configure and complete Meta's production requirements and app review where applicable.
-2. Configure a production WhatsApp Business phone number.
-3. Deploy FastAPI to a publicly accessible HTTPS server.
-4. Deploy React to a hosting service.
-5. Use a production PostgreSQL database.
-6. Replace in-memory latest-event storage with persistent event storage.
-7. Add authentication and authorization.
-8. Add proper error handling and logging.
-9. Add phone number normalization to all customer lookup endpoints.
-10. Add support for multiple simultaneous WhatsApp messages.
-11. Add message history and customer interaction records.
-12. Add webhook signature verification.
-13. Add duplicate-message protection using Meta message IDs.
-14. Use a background processing system for higher message volumes.
-
-**Important technical distinction:** The current application identifies customers through WhatsApp messages and manual phone number searches. It does not independently detect ordinary incoming cellular calls. Actual cellular caller identification requires an integration with a telephony provider or another supported call-event source.
-
-The current `/latest-whatsapp-event` implementation stores only the latest event in server memory. It is suitable for the present single-server demonstration, not a reliable multi-user production event system.
+| React frontend | Completed |
+| FastAPI backend | Completed |
+| PostgreSQL connection | Tested |
+| Customer registration | Tested |
+| Manual phone number identification | Tested |
+| Existing customer lookup | Tested |
+| New customer identification | Tested |
+| Call history table | Created |
+| Record call API | Tested |
+| Customer call history API | Tested |
+| Call history display | Implemented in latest frontend version; pending final UI verification |
+| WhatsApp Cloud API integration | Implemented |
+| WhatsApp webhook processing | Tested |
+| Customer pipeline standardization | In progress |
+| Father's name | Pending |
+| Mother's name | Pending |
+| Total incoming call count | Pending |
+| Total outgoing call count | Pending |
+| Complete employee-wise call summary | Pending |
+| Automatic incoming-call popup | Pending |
+| Real phone/VoIP integration | Pending |
+| One-second response-time testing | Pending |
+| Final interview demonstration | Pending |
 
 ---
 
-## 15. How to Run the Complete Project
+## 14. Remaining Development Roadmap
 
-Open two terminals.
+### Phase 1 – Complete Customer Database
+
+1. Add father's name.
+2. Add mother's name.
+3. Update Pydantic models.
+4. Update customer registration API.
+5. Update customer lookup API.
+6. Update React registration form.
+7. Update customer profile display.
+8. Standardize acquisition pipeline values.
+
+### Phase 2 – Complete Call History
+
+1. Calculate total incoming calls.
+2. Calculate total outgoing calls.
+3. Display employee-wise call history.
+4. Display all required call information.
+5. Verify historical counts beyond the latest 20 records.
+
+### Phase 3 – Automatic Popup
+
+1. Implement simulated incoming calls.
+2. Automatically identify the customer.
+3. Show an existing customer popup.
+4. Show a NEW CUSTOMER popup for unknown numbers.
+5. Test the popup and response time.
+
+### Phase 4 – Real Phone Integration
+
+1. Identify the company's phone/VoIP provider.
+2. Check its API and incoming call event support.
+3. Receive actual caller phone numbers.
+4. Connect the phone event to FastAPI.
+5. Display the customer popup automatically.
+6. Test real incoming calls.
+
+### Phase 5 – Final Testing
+
+- Existing customer.
+- New customer.
+- All four pipelines.
+- Incoming calls.
+- Outgoing calls.
+- Multiple employees.
+- Missing customer details.
+- Duplicate customer registration.
+- Popup behavior.
+- Response time.
+- Error handling.
+
+### Optional AI Improvement
+
+Use an AI agent to summarize previous customer conversations and help sales employees understand the customer's history quickly.
+
+---
+
+## 15. Git Final Checkup
+
+Before committing the project, check the Git status.
+
+```cmd
+git status
+```
+
+Check the current branch:
+
+```cmd
+git branch
+```
+
+Review changes:
+
+```cmd
+git diff
+```
+
+Check ignored and untracked files:
+
+```cmd
+git status --short
+```
+
+Make sure `.gitignore` excludes:
+
+- `.env`
+- `venv/`
+- `node_modules/`
+- `__pycache__/`
+- Python generated files
+- Other sensitive credentials
+
+If the changes are ready:
+
+```cmd
+git add .
+```
+
+Review staged changes:
+
+```cmd
+git status
+```
+
+Commit:
+
+```cmd
+git commit -m "Update customer identification and call history system"
+```
+
+Push to GitHub:
+
+```cmd
+git push
+```
+
+These commands must be executed and verified; this README does not claim that the final Git checkup has already been completed.
+
+---
+
+## 16. How to Run the Project
 
 ### Terminal 1 – Backend
 
@@ -618,8 +791,6 @@ npm run dev
 ngrok http 8001
 ```
 
-Use the ngrok HTTPS address in Meta's webhook configuration.
-
 ### Application URLs
 
 | Component | URL |
@@ -627,16 +798,32 @@ Use the ngrok HTTPS address in Meta's webhook configuration.
 | React Dashboard | http://localhost:5173 |
 | FastAPI Backend | http://127.0.0.1:8001 |
 | FastAPI Swagger | http://127.0.0.1:8001/docs |
-| Latest WhatsApp Event | http://127.0.0.1:8001/latest-whatsapp-event |
 
 ---
 
-## 16. Conclusion
+## 17. Important Technical Limitations
 
-The Caller ID Customer Identification System demonstrates how React, FastAPI, PostgreSQL, and the Meta WhatsApp Cloud API can work together to identify customers using their phone numbers.
+The current project is a local development prototype.
 
-The application can identify existing customers, detect new customers, register new customers, and display customer information through a web dashboard.
+- Manual phone number search is not actual caller ID integration.
+- WhatsApp messages and ordinary phone calls are different event types.
+- Actual automatic call identification requires a compatible telephony/VoIP provider.
+- Current latest WhatsApp event storage is in memory.
+- The call history endpoint currently retrieves a limited number of records.
+- Complete total incoming and outgoing call summaries are still pending.
+- Father's and mother's names are not yet included in the customer schema.
+- The automatic popup has not yet been completed.
 
-The project demonstrates frontend and backend integration, REST API development, relational database operations, webhook handling, and third-party API integration.
+These limitations must be resolved before describing the full interview task as complete.
 
-**Project Status:** Core local demonstration workflow successfully tested.
+---
+
+## 18. Project Conclusion
+
+The Caller ID Customer Identification System combines React, FastAPI, PostgreSQL, and Meta WhatsApp Cloud API to identify customers and retrieve their information.
+
+The existing foundation supports customer registration, manual customer identification, WhatsApp webhook processing, and call history recording.
+
+The next development stage focuses on completing customer information, call summaries, automatic incoming-call popups, and actual phone integration.
+
+**Current Status: Core prototype implemented. Full interview task in progress.**
