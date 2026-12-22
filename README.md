@@ -112,12 +112,12 @@ The target is to display the information within approximately one second.
 
 - Meta WhatsApp Cloud API
 - Meta Webhooks
+- Twilio Programmable Voice
 - ngrok
 
-### Future Integration
+### Potential Future Integrations
 
-- Telephony API / VoIP provider
-- Real-time incoming call events
+- Additional telephony providers
 - Optional AI customer conversation summaries
 
 ---
@@ -156,16 +156,17 @@ Display information on React dashboard
 8. React periodically checks for the latest event.
 9. The dashboard displays the WhatsApp information.
 
-### Future Real Phone Call Workflow
+### Twilio Incoming Voice Call Workflow
 
-1. A customer calls the sales team.
-2. A compatible phone/VoIP provider sends an incoming call event.
-3. The system extracts the caller's phone number.
-4. FastAPI searches PostgreSQL.
-5. Customer information and call history are retrieved.
-6. A real-time popup appears on the sales employee's screen.
+1. A customer calls the configured Twilio number.
+2. Twilio sends the call event to the FastAPI voice webhook.
+3. FastAPI validates the webhook signature and identifies the caller.
+4. The dashboard displays a live-call popup while the call is forwarded to the employee.
+5. After forwarding ends, FastAPI records the call in PostgreSQL.
 
-**Important:** The current manual phone search is a prototype. WhatsApp webhook integration does not independently detect ordinary cellular or VoIP calls.
+**Important:** Twilio incoming-call handling supports calls routed through a
+configured Twilio number. It does not independently detect ordinary cellular
+calls to a personal SIM, and WhatsApp webhooks do not report voice calls.
 
 ---
 
@@ -312,6 +313,13 @@ WHATSAPP_PHONE_NUMBER_ID=your_phone_number_id
 WHATSAPP_BUSINESS_ACCOUNT_ID=your_business_account_id
 
 WHATSAPP_VERIFY_TOKEN=your_webhook_verify_token
+
+WHATSAPP_APP_SECRET=your_meta_app_secret
+
+TWILIO_AUTH_TOKEN=your_twilio_auth_token
+TWILIO_PUBLIC_BASE_URL=https://your-public-https-host
+TWILIO_FORWARD_TO=+15551234567
+TWILIO_EMPLOYEE_NAME=Employee
 ```
 
 Never upload actual credentials to GitHub.
@@ -491,6 +499,40 @@ Keep FastAPI and ngrok running during testing.
 
 ---
 
+## Twilio Incoming Voice Calls
+
+The Twilio voice integration identifies callers, displays a live-call popup in
+the open dashboard, forwards calls to an employee number, and records the call
+when forwarding ends. It does not detect ordinary calls on a personal mobile
+number unless those calls are routed to a Twilio number.
+
+Set these values in the local `.env` file:
+
+- `TWILIO_AUTH_TOKEN`: the Auth Token from the Twilio Console.
+- `TWILIO_PUBLIC_BASE_URL`: the public HTTPS origin for the backend, without a
+  path (for example, `https://example.ngrok-free.app`).
+- `TWILIO_FORWARD_TO`: employee phone number in E.164 format, such as
+  `+14155550123`.
+- `TWILIO_EMPLOYEE_NAME`: optional name shown in call history.
+
+Start a public HTTPS tunnel to the backend:
+
+```cmd
+ngrok http 8001
+```
+
+In the Twilio phone number's Voice configuration, set the incoming-call webhook
+to `https://YOUR_PUBLIC_HOST/twilio/voice` with HTTP POST. The app builds the
+forwarding-completion callback URL automatically and validates Twilio webhook
+signatures. Keep the dashboard open to receive the popup; it checks for calls
+every two seconds.
+
+The database must be configured for customer lookup and call history. Public
+tunnels expose the existing API, which has no user authentication; use only
+temporary test data and close the tunnel when testing is finished.
+
+---
+
 ## 11. React Dashboard Features
 
 The React dashboard includes:
@@ -632,13 +674,13 @@ Expected result:
 | WhatsApp Cloud API integration | Implemented |
 | WhatsApp webhook processing | Tested |
 | Customer pipeline standardization | In progress |
-| Father's name | Pending |
-| Mother's name | Pending |
-| Total incoming call count | Pending |
-| Total outgoing call count | Pending |
-| Complete employee-wise call summary | Pending |
-| Automatic incoming-call popup | Pending |
-| Real phone/VoIP integration | Pending |
+| Father's name | Completed |
+| Mother's name | Completed |
+| Total incoming call count | Completed |
+| Total outgoing call count | Completed |
+| Complete employee-wise call summary | Completed |
+| Simulated automatic incoming-call popup | Completed |
+| Twilio incoming voice integration | Implemented; live provider verification pending |
 | One-second response-time testing | Pending |
 | Final interview demonstration | Pending |
 
@@ -805,14 +847,19 @@ ngrok http 8001
 
 The current project is a local development prototype.
 
-- Manual phone number search is not actual caller ID integration.
+- Manual phone number search alone is not live caller ID integration.
+- Twilio caller identification works only for calls routed through the configured
+  Twilio number and requires an internet-reachable HTTPS webhook.
+- The latest Twilio call event is stored in memory; the call history itself is
+  stored in PostgreSQL.
+- The app cannot detect calls to a personal SIM unless those calls are routed
+  through Twilio.
 - WhatsApp messages and ordinary phone calls are different event types.
-- Actual automatic call identification requires a compatible telephony/VoIP provider.
 - Current latest WhatsApp event storage is in memory.
 - The call history endpoint currently retrieves a limited number of records.
 - Complete total incoming and outgoing call summaries are still pending.
-- Father's and mother's names are not yet included in the customer schema.
-- The automatic popup has not yet been completed.
+- Father's and mother's names are included in the customer schema.
+- The simulated popup remains available for calls not routed through Twilio.
 
 These limitations must be resolved before describing the full interview task as complete.
 
@@ -822,8 +869,11 @@ These limitations must be resolved before describing the full interview task as 
 
 The Caller ID Customer Identification System combines React, FastAPI, PostgreSQL, and Meta WhatsApp Cloud API to identify customers and retrieve their information.
 
-The existing foundation supports customer registration, manual customer identification, WhatsApp webhook processing, and call history recording.
+The project supports customer registration, manual customer identification,
+Twilio incoming-call identification and forwarding, and PostgreSQL call history.
+WhatsApp integration remains optional.
 
-The next development stage focuses on completing customer information, call summaries, automatic incoming-call popups, and actual phone integration.
+Before production use, configure and test Twilio credentials, secure the API
+with authentication, and deploy the webhook behind a stable HTTPS endpoint.
 
-**Current Status: Core prototype implemented. Full interview task in progress.**
+**Current Status: Core prototype implemented. Full interview task in progress.**
